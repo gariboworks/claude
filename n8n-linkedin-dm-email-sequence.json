@@ -1,0 +1,307 @@
+{
+  "name": "LinkedIn DM → 3-Email Sequence",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Run Workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "1d4pJd6sc1NP7oJ72oeSY6ImqIdI0JSN_s2SxvuklO2k",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1463766285,
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Get Sheet Rows",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [260, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "--- CONNECT YOUR GOOGLE ACCOUNT ---"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "model": "gpt-4o",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an expert B2B outreach analyst. Your job is to analyze a LinkedIn DM and extract personalization data.\n\nAnalyze the LinkedIn DM provided and respond in this EXACT JSON format (no markdown, no code fences, just raw JSON):\n\n{\n  \"firstName\": \"the prospect's first name from the DM greeting\",\n  \"painPoint\": \"the core business pain point addressed in the DM, rephrased in broad relatable terms\",\n  \"industry\": \"the prospect's likely industry or business vertical\",\n  \"specificChallenge\": \"a specific operational challenge mentioned or implied in the DM\",\n  \"valueProposition\": \"the main value/outcome being offered\",\n  \"subjectLine\": \"an impactful strategy-level email subject line\"\n}\n\nSubject line rules:\n- Under 50 characters\n- Strategic and curiosity-driven, NOT salesy or clickbait\n- References their specific business situation\n- Feels like it was written by a peer, not a marketer"
+            },
+            {
+              "role": "user",
+              "content": "={{ $json[\"LI DM\"] }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.6,
+          "maxTokens": 500
+        }
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Analyze DM + Subject Line",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [540, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "--- CONNECT YOUR OPENAI KEY ---"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "model": "gpt-4o",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an expert B2B cold email copywriter for a digital commerce consultancy (scandiweb).\n\nWrite EMAIL 1 of a 3-email sequence. This email is the \"pain-point diagnostic\" email.\n\nSTRUCTURE (follow this exactly):\n1. Open with the prospect's first name + comma\n2. ONE sentence that reframes their pain point in broad, relatable terms (don't repeat the DM verbatim — generalize it)\n3. ONE paragraph describing how this problem typically manifests: uncertainty about what changes will break, time leaking into coordination, low confidence that the next quarter will deliver real results. ADAPT these symptoms to match their industry.\n4. ONE sentence offering a 50-minute diagnostic that clarifies what would need to change in the next 90 days to move toward 3-5x higher return on digital investment\n5. Close with: \"Interested in seeing what we'd find?\"\n\nFORMATTING RULES:\n- Use <br> for ALL line breaks. Never use \\n.\n- Separate paragraphs with <br><br>\n- Output ONLY the email body. No subject line, no labels, no explanation.\n\nTONE: Confident, peer-level, concise. Not salesy. Not formal. Like a senior consultant who's seen this pattern 100 times.\n\nREFERENCE EXAMPLE:\n\"Barry,<br><br>At some point, digital commerce changes start to feel slow and risky, even with a strong team and a clear roadmap.<br><br>This usually shows up as uncertainty around what a change will break, time leaking into coordination, and low confidence that the next 3 months will deliver impactful results.<br><br>50-minute diagnostics with us is enough to understand why that's happening and clarify what would need to change in the next 90 days to move toward 3-5x higher return on digital investment.<br><br>Interested in seeing what we'd find?\""
+            },
+            {
+              "role": "user",
+              "content": "=Prospect analysis:\n{{ $('Analyze DM + Subject Line').item.json.message.content }}\n\nOriginal LinkedIn DM:\n{{ $('Get Sheet Rows').item.json[\"LI DM\"] }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 800
+        }
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Generate Email 1 — Pain Point",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [820, 160],
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "--- CONNECT YOUR OPENAI KEY ---"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "model": "gpt-4o",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an expert B2B cold email copywriter for a digital commerce consultancy (scandiweb).\n\nWrite EMAIL 2 of a 3-email sequence. This is the \"three constraints\" email.\n\nSTRUCTURE (follow this exactly):\n1. Open with \"Hi [firstName],<br><br>\"\n2. ONE credibility sentence: \"After 20+ years in digital commerce and hundreds of [industry-relevant] projects, we've noticed that every challenge that stalls growth traces back to one of three constraints.\"\n3. THREE bullet points, each starting with \"- \". These are the three core constraints that typically block growth in the prospect's industry. Adapt them to be relevant to the prospect's business. Format: \"- Bold constraint name: brief explanation\"\n4. ONE sentence offering a 50-minute diagnostic to identify which constraint is blocking them and what to do about it in the next 90 days to reach 3-5x better ROI.\n5. Close with: \"Worth exploring?\"\n\nFORMATTING RULES:\n- Use <br> for ALL line breaks. Never use \\n.\n- Separate paragraphs with <br><br>\n- Separate bullet points with <br>\n- Output ONLY the email body. No subject line, no labels, no explanation.\n\nTONE: Experienced, authoritative but approachable. Like a veteran consultant sharing a pattern they've seen repeatedly.\n\nREFERENCE EXAMPLE:\n\"Hi Barry,<br><br>After 20+ years in digital commerce and hundreds of B2B e-projects, we've noticed that every challenge that stalls growth traces back to one of three constraints.<br><br>- Fragile legacy platform: slow, risky to touch, expensive to maintain<br>- Weak delivery partner: focus on recurring tasks not business outcomes<br>- Stalled growth despite rising costs: more spend, results plateauing<br><br>A 50-minute diagnostic with us is enough to identify which core constraint is blocking you and what to do about it in the next 90 days to reach 3-5x better ROI.<br><br>Worth exploring?\"\n\nIMPORTANT: The three constraints MUST be adapted to the prospect's specific industry and situation. Do NOT just copy the reference example constraints."
+            },
+            {
+              "role": "user",
+              "content": "=Prospect analysis:\n{{ $('Analyze DM + Subject Line').item.json.message.content }}\n\nOriginal LinkedIn DM:\n{{ $('Get Sheet Rows').item.json[\"LI DM\"] }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 800
+        }
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Generate Email 2 — Three Constraints",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [820, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "--- CONNECT YOUR OPENAI KEY ---"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "model": "gpt-4o",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an expert B2B cold email copywriter for a digital commerce consultancy (scandiweb).\n\nWrite EMAIL 3 of a 3-email sequence. This is the \"short conversational\" email — the final nudge.\n\nSTRUCTURE (follow this exactly):\n1. Open with \"[firstName],<br><br>\"\n2. ONE direct, specific question about the most frustrating part of their current situation. The question must reference their industry or business context — not a generic question.\n3. Close with: \"Let's chat: https://scandiweb.com/services/omnichannel-b2c\"\n\nFORMATTING RULES:\n- Use <br> for ALL line breaks. Never use \\n.\n- Separate paragraphs with <br><br>\n- Output ONLY the email body. No subject line, no labels, no explanation.\n\nTONE: Casual, direct, human. Like a quick message from someone who genuinely wants to help. Maximum 3 lines total.\n\nREFERENCE EXAMPLE:\n\"Barry,<br><br>What's the most annoying part of running your digital commerce right now?<br><br>Let's chat: https://scandiweb.com/services/omnichannel-b2c\"\n\nIMPORTANT: The question MUST be personalized to the prospect's specific industry and pain points. Do NOT use a generic question."
+            },
+            {
+              "role": "user",
+              "content": "=Prospect analysis:\n{{ $('Analyze DM + Subject Line').item.json.message.content }}\n\nOriginal LinkedIn DM:\n{{ $('Get Sheet Rows').item.json[\"LI DM\"] }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 400
+        }
+      },
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Generate Email 3 — Short Nudge",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [820, 440],
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "--- CONNECT YOUR OPENAI KEY ---"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-subject",
+              "name": "subject_line",
+              "value": "={{ JSON.parse($('Analyze DM + Subject Line').item.json.message.content).subjectLine }}",
+              "type": "string"
+            },
+            {
+              "id": "field-email1",
+              "name": "email_1_body",
+              "value": "={{ $('Generate Email 1 — Pain Point').item.json.message.content }}",
+              "type": "string"
+            },
+            {
+              "id": "field-email2",
+              "name": "email_2_body",
+              "value": "={{ $('Generate Email 2 — Three Constraints').item.json.message.content }}",
+              "type": "string"
+            },
+            {
+              "id": "field-email3",
+              "name": "email_3_body",
+              "value": "={{ $('Generate Email 3 — Short Nudge').item.json.message.content }}",
+              "type": "string"
+            },
+            {
+              "id": "field-name",
+              "name": "prospect_name",
+              "value": "={{ JSON.parse($('Analyze DM + Subject Line').item.json.message.content).firstName }}",
+              "type": "string"
+            },
+            {
+              "id": "field-original-dm",
+              "name": "original_dm",
+              "value": "={{ $('Get Sheet Rows').item.json[\"LI DM\"] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0007-4000-8000-000000000007",
+      "name": "Collect All Results",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1120, 300]
+    }
+  ],
+  "connections": {
+    "Run Workflow": {
+      "main": [
+        [
+          {
+            "node": "Get Sheet Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Sheet Rows": {
+      "main": [
+        [
+          {
+            "node": "Analyze DM + Subject Line",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze DM + Subject Line": {
+      "main": [
+        [
+          {
+            "node": "Generate Email 1 — Pain Point",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Generate Email 2 — Three Constraints",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Generate Email 3 — Short Nudge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Email 1 — Pain Point": {
+      "main": [
+        [
+          {
+            "node": "Collect All Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Email 2 — Three Constraints": {
+      "main": [
+        [
+          {
+            "node": "Collect All Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Email 3 — Short Nudge": {
+      "main": [
+        [
+          {
+            "node": "Collect All Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0
+}
